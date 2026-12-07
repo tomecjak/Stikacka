@@ -174,6 +174,7 @@ const S = {
   settings: { rounding: 1, dayTarget: 8, weekTarget: 40, customActs: [] },
   tab: "prehlad",
   filter: { period: "week", project: "all" },
+  projQuery: "",
   weekOffset: 0,
   editingEntry: null, editingProject: null, pickedColor: 0
 };
@@ -340,7 +341,7 @@ function timerFieldChanged() {
   }, 700);
 }
 
-const projectItems = sel => byUse(S.projects).map(p => `<option value="${esc(p.id)}"${p.id === sel ? " selected" : ""}>${esc(projLabel(p))}</option>`).join("");
+const projectItems = sel => byUse(S.projects).map(p => `<option value="${esc(p.id)}"${p.id === sel ? " selected" : ""}${p.number ? ` title="${esc(p.number)}"` : ""}>${esc(p.name)}</option>`).join("");
 // Rewrite the start of the running timer. The time is taken as today, or yesterday if it is still ahead.
 function setTimerStart(value) {
   const at = $("#tStartAt");
@@ -409,7 +410,7 @@ function projectRow(p) {
   const own = S.entries.filter(e => e.projectId === p.id);
   const spent = sumMin(own);
   const last = own.length ? own[0].date : "";
-  return `<tr>
+  return `<tr data-q="${esc(fold([p.number, p.name, p.client, p.stage].join(" ")))}">
     <td><button class="linkish" data-act="filterProject" data-id="${esc(p.id)}" style="display:flex;align-items:center"><span class="layer" style="--c:${layerColor(p)}"></span><span><span class="pnum">${esc(p.number || "")}</span> <span class="pname">${esc(p.name)}</span>${p.client ? `<br><span class="muted" style="font-size:13px">${esc(p.client)}</span>` : ""}</span></button></td>
     <td>${p.stage ? `<span class="stage">${esc(p.stage)}</span>` : ""}</td>
     <td class="r"><b class="num">${hmm(spent)}</b> <span class="muted">h</span></td>
@@ -417,6 +418,8 @@ function projectRow(p) {
     <td class="rowacts"><button class="btn small ghost" data-act="startProject" data-id="${esc(p.id)}" title="Spustiť časovač">▶ Spustiť</button><button class="btn small ghost" data-act="editProject" data-id="${esc(p.id)}">Upraviť</button></td>
   </tr>`;
 }
+// Lower case without diacritics, so "most" finds "Most" and "Mošt" alike.
+const fold = t => (t || "").normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
 function projectTable(list) {
   return `<div class="tablewrap"><table class="ptable"><thead><tr><th>Zákazka</th><th>Stupeň</th><th class="r">Odpracované</th><th>Naposledy</th><th></th></tr></thead><tbody>${list.map(projectRow).join("")}</tbody></table></div>`;
 }
@@ -560,8 +563,8 @@ function viewWeek() {
 function viewProjects() {
   const list = sortProjects(S.projects);
   return `
-  <div class="shead"><h2>Zákazky</h2><button class="btn small primary" data-act="newProject">+ Nová zákazka</button></div>
-  ${list.length ? projectTable(list) : `<div class="empty"><p>Zatiaľ nemáte žiadnu zákazku. Založte prvú – číslo, názov a stupeň PD.</p><button class="btn primary" data-act="newProject">Založiť zákazku</button></div>`}`;
+  <div class="shead"><h2>Zákazky</h2>${list.length ? `<input type="search" id="projSearch" class="psearch" placeholder="Hľadať číslo, názov, investora…" aria-label="Hľadať zákazku" autocomplete="off" value="${esc(S.projQuery)}">` : ""}<button class="btn small primary" data-act="newProject">+ Nová zákazka</button></div>
+  ${list.length ? projectTable(list) + `<div class="empty" id="projNone" hidden><p>Žiadna zákazka nezodpovedá hľadaniu.</p></div>` : `<div class="empty"><p>Zatiaľ nemáte žiadnu zákazku. Založte prvú – číslo, názov a stupeň PD.</p><button class="btn primary" data-act="newProject">Založiť zákazku</button></div>`}`;
 }
 
 function render() {
@@ -569,7 +572,26 @@ function render() {
   document.querySelectorAll(".tab").forEach(t => t.setAttribute("aria-selected", String(t.dataset.tab === S.tab)));
   const main = $("#main");
   const html = S.tab === "zaznamy" ? viewEntries() : S.tab === "vykaz" ? viewWeek() : S.tab === "zakazky" ? viewProjects() : viewOverview();
+  const q = document.activeElement && document.activeElement.id === "projSearch" ? document.activeElement : null;
+  const caret = q ? q.selectionStart : 0;
   main.innerHTML = html;
+  if (S.tab === "zakazky") {
+    filterProjects();
+    const s = $("#projSearch");
+    if (q && s) { s.focus(); s.setSelectionRange(caret, caret); }
+  }
+}
+// Hide the rows of the Zákazky list that do not match every word typed in the search box.
+function filterProjects() {
+  const words = fold(S.projQuery).split(/\s+/).filter(Boolean);
+  let shown = 0;
+  document.querySelectorAll("#main .ptable tbody tr").forEach(tr => {
+    const ok = words.every(w => tr.dataset.q.includes(w));
+    tr.hidden = !ok; if (ok) shown++;
+  });
+  const none = $("#projNone"), table = document.querySelector("#main .ptable");
+  if (none) none.hidden = shown > 0;
+  if (table) table.closest(".tablewrap").hidden = shown === 0;
 }
 
 /* ---------- Confirm dialog ---------- */
@@ -808,6 +830,7 @@ document.addEventListener("change", e => {
   if (e.target.id === "fPeriod") { S.filter.period = e.target.value; render(); }
   if (e.target.id === "fProject") { S.filter.project = e.target.value; render(); }
 });
+document.addEventListener("input", e => { if (e.target.id === "projSearch") { S.projQuery = e.target.value; filterProjects(); } });
 $("#tabs").addEventListener("click", e => { const t = e.target.closest(".tab"); if (!t) return; S.tab = t.dataset.tab; render(); });
 $("#tStart").addEventListener("click", () => {
   if (S.timer) { clearTimeout(timerEditT); stopTimer(); }

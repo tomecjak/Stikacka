@@ -145,6 +145,8 @@ h3 { font-size: 15px; font-weight: 600; margin: 0; }
 .section { margin-bottom: 30px; }
 .shead { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-bottom: 12px; }
 .shead h2 { margin-right: auto; }
+.psearch { font: inherit; font-size: 14px; padding: 6px 12px; border: 1px solid var(--rule); border-radius: 10px; background: var(--sheet); color: inherit; width: 280px; max-width: 100%; }
+.psearch:hover { border-color: var(--pencil); }
 
 /* Title block (rohová pečiatka) */
 .tblock { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)) minmax(0, 1.6fr); border: 1.5px solid var(--ink); background: var(--sheet); border-radius: 14px; overflow: hidden; }
@@ -190,6 +192,7 @@ tr:last-child td { border-bottom: 0; }
 td.r, th.r { text-align: right; }
 .layer { display: inline-block; width: 10px; height: 10px; border-radius: 3px; background: var(--c, var(--pencil)); vertical-align: 0; margin-right: 7px; flex: none; }
 .pnum { font-family: var(--font-c); font-weight: 600; font-size: 15.5px; letter-spacing: .01em; white-space: nowrap; }
+.pnum:not(:empty) { margin-right: .7em; }
 .pname { font-weight: 500; }
 .linkish { appearance: none; background: none; border: 0; padding: 0; cursor: pointer; text-align: left; color: inherit; }
 .linkish:hover .pname { text-decoration: underline; text-underline-offset: 3px; }
